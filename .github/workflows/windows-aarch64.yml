@@ -147,6 +147,38 @@ jobs:
             "${{ inputs.build-token }}" \
             ./custom-config
 
+      - name: 应用自定义图标与 Logo（构建前）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOGO_DIR=./custom-config/logos
+          [ -d "${LOGO_DIR}" ] || exit 0
+
+          # Flutter 资源：面板 Logo、应用图标（会随构建打进 data/flutter_assets/assets）
+          mkdir -p flutter/assets
+          for f in logo.png logo_light.png logo_dark.png icon.png icon.ico; do
+            if [ -f "${LOGO_DIR}/${f}" ]; then
+              cp "${LOGO_DIR}/${f}" "flutter/assets/${f}"
+              echo "Asset: flutter/assets/${f}"
+            fi
+          done
+
+          if [ -f "${LOGO_DIR}/icon.ico" ]; then
+            # Windows 可执行文件图标（Runner 编译期嵌入 rustdesk.exe）
+            cp "${LOGO_DIR}/icon.ico" flutter/windows/runner/resources/app_icon.ico
+            echo "Patched flutter/windows/runner/resources/app_icon.ico"
+            # 托盘图标的编译期兜底（运行时会优先读取 assets/icon.ico）
+            cp "${LOGO_DIR}/icon.ico" res/tray-icon.ico
+            # MSI 安装包 / 卸载项 / 自解压 exe 图标（libs/portable/build.rs 也读取该文件）
+            cp "${LOGO_DIR}/icon.ico" res/icon.ico
+            echo "Patched res/icon.ico and res/tray-icon.ico"
+          fi
+          if [ -f "${LOGO_DIR}/icon.png" ]; then
+            cp "${LOGO_DIR}/icon.png" res/icon.png
+            echo "Patched res/icon.png"
+          fi
+
       - name: 尝试恢复模板
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
         id: restore-template
