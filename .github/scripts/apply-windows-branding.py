@@ -10,7 +10,7 @@ import base64
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 CUSTOM_TXT = Path("./custom-config/custom.txt")
@@ -45,7 +45,7 @@ def main() -> int:
         "CompanyName": name,
         "FileDescription": f"{name} Remote Desktop",
         "InternalName": name,
-        "LegalCopyright": f"Copyright © {datetime.utcnow().year} {name}. All rights reserved.",
+        "LegalCopyright": f"Copyright © {datetime.now(timezone.utc).year} {name}. All rights reserved.",
         "OriginalFilename": f"{name}.exe",
         "ProductName": name,
     }
