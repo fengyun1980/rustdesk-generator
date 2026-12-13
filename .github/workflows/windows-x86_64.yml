@@ -198,6 +198,11 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: 安装 unzip
+        if: env.SKIP_BUILD != 'true'
+        shell: bash
+        run: choco install unzip -y
+
       - name: 安装 Flutter
         if: env.SKIP_BUILD != 'true'
         id: flutter
