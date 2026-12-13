@@ -195,6 +195,12 @@ jobs:
             echo "Patched res/icon.png"
           fi
 
+      - name: 应用自定义版本信息（构建前）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
+        shell: bash
+        run: |
+          python3 generator-scripts/.github/scripts/apply-windows-branding.py
+
       - name: 尝试恢复模板
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
         id: restore-template
