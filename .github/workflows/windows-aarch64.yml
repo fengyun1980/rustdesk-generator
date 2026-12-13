@@ -517,14 +517,40 @@ jobs:
         # both x64 and ARM64 platform configs; WcaUtil/DUtil ship arm64 libs. msbuild platform
         # is x64 / ARM64; the produced Package.msi is globbed since its bin/<platform>/ dir varies.
         run: |
+          # 读取自定义应用名，用于 MSI 的产品名称/厂商，并把主程序重命名为 <app>.exe
+          $appName = ""
+          if (Test-Path ./rustdesk/custom.txt) {
+            try {
+              $raw = [Convert]::FromBase64String((Get-Content ./rustdesk/custom.txt -Raw).Trim())
+              if ($raw.Length -gt 64) {
+                $json = [Text.Encoding]::UTF8.GetString($raw[64..($raw.Length - 1)]) | ConvertFrom-Json
+                $appName = [string]$json.'app-name'
+              }
+            } catch {
+              $appName = ""
+            }
+          }
+          $appName = ($appName -replace '[\\/:*?"<>|]', '_').Trim(' ', '.')
+          if ($appName.Length -gt 50) { $appName = $appName.Substring(0, 50) }
+          $appExe = "rustdesk.exe"
+          $preArgs = @()
+          if ($appName -and ($appName -match '^[A-Za-z0-9._ -]+$')) {
+            Move-Item -Force ./rustdesk/rustdesk.exe "./rustdesk/$appName.exe"
+            $appExe = "$appName.exe"
+            $preArgs = @("--app-name", $appName, "--manufacturer", $appName)
+            Write-Host "MSI branding: product=$appName manufacturer=$appName"
+          }
           pushd ./res/msi
-          python preprocess.py --arp -d ../../rustdesk
+          python preprocess.py --arp -d ../../rustdesk @preArgs
           nuget restore msi.sln
           $msiPlatform = if ('${{ matrix.job.arch }}' -eq 'aarch64') { 'ARM64' } else { 'x64' }
           msbuild msi.sln -p:Configuration=Release -p:Platform=$msiPlatform /p:TargetVersion=Windows10
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
           mv $msi.FullName ../../SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
           sha256sum ../../SignOutput/rustdesk-*.msi
+          if ($appExe -ne "rustdesk.exe") {
+            Move-Item -Force "../../rustdesk/$appExe" ../../rustdesk/rustdesk.exe
+          }
 
       - name: 构建预置 MSI 模板
         # Two things this works around: preprocess.py rewrites res/msi in place, so the
